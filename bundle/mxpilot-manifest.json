@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "run_id": "c550-quest-20261228",
+  "source": {
+    "repository_url": "https://github.com/mit-han-lab/Quest",
+    "commit": "01c1623bf9395009520874e989e29f683203b357",
+    "license": "MIT"
+  },
+  "evidence": {
+    "execution": "local_on_c550",
+    "status": "measured",
+    "outcome": "bounded_local_pass",
+    "review": "paired-local",
+    "formal_e2": false,
+    "performance_claim": false
+  },
+  "files": [
+    {
+      "path": "candidate.diff",
+      "kind": "source_diff",
+      "sha256": "5abd74015e28549aec55135b2fa609cdd7a727c154923d9ea562529efb0f6a86",
+      "size_bytes": 8242
+    },
+    {
+      "path": "environment.json",
+      "kind": "environment",
+      "sha256": "8549bf95557c5e694639845fb7c1caf369b918f694ac7ad6a31d72a37725af5f",
+      "size_bytes": 595
+    },
+    {
+      "path": "evaluate.py",
+      "kind": "source_code",
+      "sha256": "3ea1c0fc782939639c1fe82814b3be5a7ad4ceca48ead8fbb0ee96954d1b3c65",
+      "size_bytes": 7558
+    },
+    {
+      "path": "EVALUATION.md",
+      "kind": "documentation",
+      "sha256": "77d2bd57733fb03b2cb12ae262e3d3779885295cb03d645659ccedfbc7ac34a0",
+      "size_bytes": 1997
+    },
+    {
+      "path": "EVALUATION.zh-CN.md",
+      "kind": "documentation",
+      "sha256": "8b6d6fcf19da8575ea347c702c8d1314b668e95a743f617d10fde6eb5d277f5f",
+      "size_bytes": 1958
+    },
+    {
+      "path": "LICENSE",
+      "kind": "license",
+      "sha256": "480a5f7ac02bb268cbc83cbfdaf6d459144d66cfc68262fb969da8113067d955",
+      "size_bytes": 1068
+    },
+    {
+      "path": "README.md",
+      "kind": "documentation",
+      "sha256": "0780e74a30aefbd9a910e103ffcf52b3ee3c40f408f51533c62664c8ba863b8d",
+      "size_bytes": 2583
+    },
+    {
+      "path": "README.zh-CN.md",
+      "kind": "documentation",
+      "sha256": "16c7211f843bea491d5fcd6da93cb9f4824f6de8f0d9388475204726e405395c",
+      "size_bytes": 2532
+    },
+    {
+      "path": "records/patched.json",
+      "kind": "correctness_report",
+      "sha256": "473a2bfb209baaf77b1089e70659a918d18d0e4a55a6b58ff960ba101d962df1",
+      "size_bytes": 2151
+    },
+    {
+      "path": "records/stock.json",
+      "kind": "correctness_report",
+      "sha256": "7941327dee718d64cca0338df0f3008a0cc5aa8d6c1d113c859739222cfec41f",
+      "size_bytes": 421
+    },
+    {
+      "path": "requirements.txt",
+      "kind": "environment",
+      "sha256": "4178602ea0ecba8bad546820fa78f39599d4c49adb7538d84ea86a0dcf0fd280",
+      "size_bytes": 55
+    },
+    {
+      "path": "results.json",
+      "kind": "correctness_report",
+      "sha256": "bd76b273e9f20be2f203d7edfb1d943143bc4f27711c832fbab70ca5c068ebf4",
+      "size_bytes": 1058
+    },
+    {
+      "path": "test-suite.json",
+      "kind": "manifest",
+      "sha256": "f2d72751d74a8664882da4faeadf03476bcf2cd97c00b1b61013052e1fdc4b8f",
+      "size_bytes": 1936
+    },
+    {
+      "path": "tests/case.py",
+      "kind": "source_code",
+      "sha256": "6455036d69a215b0aa3822f69a25da4945d374a6b16a7178de31bb2b95a2ef39",
+      "size_bytes": 7103
+    },
+    {
+      "path": "tests/verify.py",
+      "kind": "source_code",
+      "sha256": "90c9f057f9e9babe1e646100a58c167304615b81c5b0ba288776bd01675436f2",
+      "size_bytes": 2705
+    }
+  ],
+  "manifest_sha256": "3e865faf93965f0f2765f720e84fddde464658063e824263d2a2337272f26efe"
+}

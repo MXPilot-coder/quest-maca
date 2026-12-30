@@ -1,0 +1,181 @@
+--- a/quest/utils/decode_wrapper.py
++++ b/quest/utils/decode_wrapper.py
+@@ -1,8 +1,64 @@
+ import torch
+ from typing import Optional
+ 
+-import quest._kernels as _kernels
+ from quest.utils.utils import TensorLayout
++
++try:
++    import quest._kernels as _kernels
++except ModuleNotFoundError as exc:
++    if exc.name != 'quest._kernels':
++        raise
++    _kernels = None
++
++
++class _TorchPagedDecode:
++    """Single-sequence GPU decode using the selected physical KV pages."""
++
++    def __init__(self, layout):
++        if layout != TensorLayout.NHD:
++            raise NotImplementedError('Torch paged decode requires NHD')
++        self.plan = None
++
++    def begin_forward(self, indptr, num_qo_heads, num_kv_heads, head_dim,
++                      page_size, empty_data):
++        if not indptr.is_cuda or indptr.numel() != 2:
++            raise ValueError('Expected a single GPU sequence')
++        if num_qo_heads != num_kv_heads:
++            raise NotImplementedError('Torch paged decode requires equal head counts')
++        self.plan = (num_qo_heads, head_dim, page_size, empty_data.dtype,
++                     indptr.device)
++
++    def end_forward(self):
++        self.plan = None
++
++    def forward(self, q, o, paged_kv_data, paged_kv_indices,
++                paged_kv_indptr, paged_kv_last_page_len,
++                paged_kv_last_page_idx, rope_scale, rope_theta):
++        if self.plan is None:
++            raise RuntimeError('begin_forward must precede decode')
++        heads, dim, page_size, dtype, device = self.plan
++        if any(t.device != device for t in (q, o, paged_kv_data,
++                                            paged_kv_indices, paged_kv_indptr)):
++            raise ValueError('All decode tensors must share a GPU')
++        if (q.shape != (1, heads, dim) or q.dtype != dtype or
++                paged_kv_data.shape[1:] != (2, page_size, heads, dim) or
++                paged_kv_indices.ndim != 2 or paged_kv_indices.size(0) != heads or
++                not 1 <= paged_kv_last_page_len <= page_size):
++            raise ValueError('Invalid paged decode inputs')
++
++        # Gather only the requested physical pages for each head.
++        head_ids = torch.arange(heads, device=device)[:, None]
++        by_head = paged_kv_data.permute(3, 0, 1, 2, 4)
++        selected = by_head[head_ids, paged_kv_indices.long()]
++        selected = selected.transpose(1, 2).flatten(2, 3)
++        tail = paged_kv_data[paged_kv_last_page_idx, :, :paged_kv_last_page_len]
++        tail = tail.permute(2, 0, 1, 3)
++        keys, values = torch.cat((selected, tail), dim=2).float().unbind(1)
++        query = q.transpose(0, 1).float()
++        logits = torch.bmm(query, keys.transpose(1, 2)) * (dim ** -0.5)
++        weights = torch.softmax(logits, dim=-1)
++        result = torch.bmm(weights, values).transpose(0, 1)
++        o.copy_(result)
+ 
+ def _check_kv_layout(kv_layout: str):
+     if not hasattr(TensorLayout, kv_layout):
+@@ -20,9 +76,9 @@
+     def __init__(self, kv_layout: str = "NHD"):
+         _check_kv_layout(kv_layout)
+         self.kv_layout = kv_layout
+-        self._wrapper = _kernels.BatchDecodeWithPagedKVCachePyTorchWrapper(
+-            getattr(TensorLayout, kv_layout)
+-        )
++        wrapper_type = (_TorchPagedDecode if _kernels is None else
++                        _kernels.BatchDecodeWithPagedKVCachePyTorchWrapper)
++        self._wrapper = wrapper_type(getattr(TensorLayout, kv_layout))
+ 
+     def begin_forward(
+         self,
+--- a/quest/utils/__init__.py
++++ b/quest/utils/__init__.py
+@@ -2,11 +2,10 @@
+ import math
+ from typing import Optional
+ 
+-import quest._kernels as _kernels
+ from quest.utils.utils import TensorLayout
+ from quest.utils.kv_cache import KvCache
++from quest.utils.decode_wrapper import BatchDecodeWithPagedKVCacheWrapper, _kernels
+ from quest.utils.controller import InferenceController
+-from quest.utils.decode_wrapper import BatchDecodeWithPagedKVCacheWrapper
+ 
+ __all__ = [
+     'TensorLayout',
+@@ -91,6 +90,45 @@
+         layer_idx: Layer index of the KV cache.
+     """
+     seq_len = k.size(0)
++    if _kernels is None:
++        kv = iController.kv_cache
++        metadata = iController.metadata_cache
++        data = kv.buf_layer(layer_idx)
++        bounds = metadata.buf_layer(layer_idx)
++        if iController.layout != TensorLayout.NHD:
++            raise NotImplementedError('Torch paged append requires NHD')
++        if (not k.is_cuda or v.device != k.device or data.device != k.device or
++                bounds.device != k.device or k.shape != v.shape or
++                k.ndim != 3 or k.shape[1:] != data.shape[3:] or
++                k.dtype != data.dtype or v.dtype != data.dtype):
++            raise ValueError('Invalid GPU KV append inputs')
++        page_size = iController.page_size
++        start = kv.seqlen - seq_len
++        if start < 0 or seq_len < 1:
++            raise ValueError('Invalid reserved append range')
++        # The controller owns both physical page tables. Only touched pages
++        # need writes, and existing extrema survive partial-page appends.
++        consumed = 0
++        while consumed < seq_len:
++            logical, offset = divmod(start + consumed, page_size)
++            count = min(page_size - offset, seq_len - consumed)
++            physical = kv.indicies[logical]
++            meta_page, meta_offset = divmod(logical, page_size)
++            meta_physical = metadata.indicies[meta_page]
++            chunk = k[consumed:consumed + count]
++            data[physical, 0, offset:offset + count].copy_(chunk)
++            data[physical, 1, offset:offset + count].copy_(v[consumed:consumed + count])
++            upper = bounds[meta_physical, 0, meta_offset]
++            lower = bounds[meta_physical, 1, meta_offset]
++            high = chunk[0] if count == 1 else chunk.amax(dim=0)
++            low = chunk[0] if count == 1 else chunk.amin(dim=0)
++            if offset:
++                high = torch.maximum(upper, high)
++                low = torch.minimum(lower, low)
++            upper.copy_(high)
++            lower.copy_(low)
++            consumed += count
++        return
+     if seq_len > 1:
+         _kernels.append_kv_cache_prefill(
+             k,
+@@ -189,6 +227,20 @@
+         iController: InferenceController object, which contains all needed information.
+         layer_idx: Layer index of the KV cache.
+     """
++    if _kernels is None:
++        if not q.is_cuda or q.shape != (1, iController.num_heads, iController.head_dim):
++            raise ValueError('Expected a single GPU query')
++        metadata = iController.metadata_cache
++        historical = metadata.seqlen - 1
++        if historical < 0:
++            raise ValueError('Empty metadata cache')
++        # Restore logical metadata order without reading historical KV tokens.
++        blocks = metadata.buf_layer(layer_idx).index_select(
++            0, iController.metadata_indices.long())
++        entries = blocks.transpose(1, 2).flatten(0, 1)[:historical]
++        extrema = torch.where(q >= 0, entries[:, 0], entries[:, 1])
++        scores = (extrema.float() * q.float()).sum(dim=-1)
++        return scores.transpose(0, 1).to(q.dtype).contiguous()
+     f = _kernels.estimate_attn_score
+     # (iController.metadata_cache.seqlen - 1) is manually excluding the last elements, which is the current page.
+     o = torch.empty((iController.num_heads, iController.metadata_cache.seqlen - 1), dtype=q.dtype, device=q.device)
+@@ -226,6 +278,17 @@
+     """
+     # excluding the last page
+     page_budet = iController.inference_page_budget - 1
++    if _kernels is None:
++        table = iController.kv_indices_without_last
++        if (not estimated_attn_score.is_cuda or
++                estimated_attn_score.shape != table.shape or
++                estimated_attn_score.device != table.device or
++                not 0 <= page_budet <= table.size(1)):
++            raise ValueError('Invalid GPU page selection inputs')
++        values, positions = torch.topk(estimated_attn_score, page_budet, dim=1)
++        iController.topk_dout_buffer.copy_(values)
++        iController.topk_dindices_buffer.copy_(torch.gather(table, 1, positions))
++        return
+     f = _kernels.topk_filtering
+     f(
+         estimated_attn_score,

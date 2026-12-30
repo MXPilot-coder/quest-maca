@@ -1,0 +1,17 @@
+{
+  "id": "stock",
+  "variant": "stock",
+  "seed": 231219,
+  "rc": 1,
+  "comparisons": [],
+  "original_log_sha256": "27c49d946a7bd7f5178e95d67caabe36b3fece705e56d097709462fb0e19af0d",
+  "original_receipt_sha256": "98cae308ad2f425bf644a502417223cbe6b54dffc68788fc83622d9ffce8ef01",
+  "seeds": [
+    1903,
+    7107,
+    231219,
+    231290
+  ],
+  "start": "2026-12-22T05:47:32+00:00",
+  "end": "2026-12-22T05:47:56+00:00"
+}

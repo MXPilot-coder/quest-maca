@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "project": "quest",
+  "source": {
+    "repository_url": "https://github.com/mit-han-lab/Quest",
+    "commit": "01c1623bf9395009520874e989e29f683203b357",
+    "license": "MIT"
+  },
+  "archive_sha256": "49260ebd75eea22a946dd1d245a1d6eb071b15b0fbef0a115ac3abc11c63f5f3",
+  "after": {
+    "stock": {
+      "quest/utils/decode_wrapper.py": "d51a68fbdb4b90ec4aa017e911e765e569c2ce7fefb31a7b7762dc191d328c4a",
+      "quest/utils/__init__.py": "69fd75256a3985ffe23921e89aa498af17b3fd2225318b7951afd7b0a15c55a6"
+    },
+    "candidate": {
+      "quest/utils/decode_wrapper.py": "38e793d9b9e560077701f3e890fa91f1a7edc3873e553afd795413b2de9d4ef1",
+      "quest/utils/__init__.py": "3be95b4e943f143701be02f0d2d247ad304d8fb445da31b09b25a706e156cdfa"
+    }
+  },
+  "frames": {},
+  "evaluator": "evaluate.py",
+  "result": "results.json",
+  "command": "python3 -IB evaluate.py --run --archive upstream.tar.gz",
+  "entry": "verify.py",
+  "marker": "ACCEPTANCE_CHECKS_OK",
+  "fixtures": [
+    {
+      "type": "seeded_python",
+      "path": "tests/case.py",
+      "sha256": "6455036d69a215b0aa3822f69a25da4945d374a6b16a7178de31bb2b95a2ef39"
+    }
+  ],
+  "cases": [
+    {
+      "id": "stock",
+      "variant": "stock",
+      "driver": "paired",
+      "seed": 231219,
+      "expected_rc": 1,
+      "required": true,
+      "zh": "核对原版阻塞",
+      "en": "Confirm the original baseline failure",
+      "failure_contains": [
+        "ModuleNotFoundError: No module named 'quest._kernels'"
+      ],
+      "reject": [],
+      "require_over": false
+    },
+    {
+      "id": "patched",
+      "variant": "candidate",
+      "driver": "paired",
+      "seed": 231219,
+      "expected_rc": 0,
+      "required": true,
+      "zh": "核对设备输出、CPU 参考和退出状态",
+      "en": "Check device output, CPU reference and exit status",
+      "failure_contains": [],
+      "reject": [],
+      "require_over": false
+    }
+  ]
+}
